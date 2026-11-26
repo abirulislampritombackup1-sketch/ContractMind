@@ -64,6 +64,19 @@ The three sample contracts come with a saved real analysis for each built-in pla
 
 To re-record (for example after switching models): set `GEMINI_API_KEY` in `.env`, run `pnpm dev`, analyse a sample, then run `await window.__cmSaveDemoRun()` in the browser console. That writes `public/demo/<sample>.<playbook>.<lang>.json` (dev server only).
 
+## MCP servers
+
+ContractMind's core is also available to any MCP client (Claude Desktop, Claude Code, Cursor, MCP Inspector) as four MCP servers. They reuse the web app's own modules, so the answers match the site:
+
+| Server | Tools |
+| --- | --- |
+| `contractmind-repository` | `search_contracts` (natural-language search over the 650 contracts), `get_contract`, `corpus_stats`; resource `contract://{id}` |
+| `contractmind-playbook` | `list_playbooks`, `get_playbook`, `score_contract` (rule-by-rule with verbatim quotes; score computed in code) |
+| `contractmind-gold` | `list_gold_clauses`, `compare_to_gold`, `missing_protections` |
+| `contractmind-milestones` | `parse_trigger`, `resolve_milestones`, `milestones_to_ics`, `milestones_to_csv` |
+
+There are two transports: **stdio** (`node mcp/dist/cli.mjs <server>`) and stateless **Streamable HTTP** on Vercel (`/api/mcp/<server>`). The Gemini tools need `Authorization: Bearer <MCP_TOKEN>`. All tools are read-only. Setup, client configs and permissions are in [mcp/README.md](mcp/README.md).
+
 ## Demo and pitch
 
 - [docs/DEMO.md](docs/DEMO.md): a 3-minute demo script.
@@ -83,7 +96,7 @@ GEMINI_API_KEY=your-key-here
 
 ```bash
 pnpm dev        # http://localhost:5173
-pnpm test       # unit tests (RAG, scoring, playbooks, gold search, redlines, calendar, JSON schema, repository search)
+pnpm test       # unit tests (RAG, scoring, playbooks, gold search, redlines, calendar, JSON schema, repository search, MCP servers)
 pnpm build
 ```
 
@@ -136,7 +149,7 @@ The Library searches **650 real contracts**: 498 from [CUAD v1](https://www.atti
 ```bash
 # 1. Catalogue + texts from the downloaded datasets (no API calls)
 node scripts/repository/build-corpus.mjs --cuad <CUAD_v1 folder> --cuad-zip <CUAD_v1.zip> --maud <MAUD data folder>
-# 2. Semantic index (needs your key once; writes public/repository/vectors.bin + vectors.json)
+# 2. Semantic index (needs your key once; writes public/repository/vectors.bin + vectors.json) — resumable: progress is saved after each batch, so a run stopped by rate limits continues where it left off
 GEMINI_API_KEY=... node scripts/repository/embed-corpus.mjs
 # 3. Optional, not yet run: add SEC EDGAR material contracts (needs your contact for the SEC and a key)
 GEMINI_API_KEY=... node scripts/repository/fetch-edgar.mjs --user-agent "Your Name your@email" --count 4500

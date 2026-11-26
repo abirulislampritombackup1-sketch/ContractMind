@@ -1,5 +1,12 @@
 {
   "rewrites": [
-    { "source": "/api/gemini/:path*", "destination": "/api/gemini?path=:path*" }
+    {
+      "source": "/api/gemini/:path*",
+      "destination": "/api/gemini?path=:path*"
+    },
+    {
+      "source": "/api/mcp/:server",
+      "destination": "/api/mcp?server=:server"
+    }
   ]
 }

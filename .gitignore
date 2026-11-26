@@ -4,3 +4,6 @@ dist
 *.rar
 *.zip
 *.7z
+
+# Embedding run checkpoint (scripts/repository/embed-corpus.mjs)
+public/repository/.vectors.partial.json

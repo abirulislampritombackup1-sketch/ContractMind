@@ -9,48 +9,12 @@ import { GoldStandardClause } from "../types";
 import { Chunk } from "./chunker";
 import { RAG_CONFIG } from "./config";
 import { embedTexts } from "./embedder";
-import { cosine } from "./retriever";
 import { createStore, VectorStore } from "./vectorStore";
 import { sha256 } from "./index";
 
-export interface GoldMatch {
-  gold: GoldStandardClause;
-  /** Best contract sections for this gold clause, highest similarity first. */
-  hits: { chunk: Chunk; score: number }[];
-  best: number; // similarity of the best section (0 when there is none)
-}
-
-export interface GoldRetrieval {
-  matched: GoldMatch[]; // best >= threshold, strongest first
-  possiblyMissing: GoldMatch[]; // required clauses below the threshold
-}
-
-/** Embedding text for a gold clause (used as a search query against the contract). */
-export const goldQueryText = (g: GoldStandardClause) => `${g.category}: ${g.title}. ${g.standardText}`;
-
-/** Pure matching step, kept separate so it can be tested with hand-made vectors. */
-export function matchGold(
-  chunks: Chunk[],
-  chunkVecs: ArrayLike<number>[],
-  gold: GoldStandardClause[],
-  goldVecs: ArrayLike<number>[],
-  opts: { threshold: number; perGold?: number; maxMatched?: number }
-): GoldRetrieval {
-  const perGold = opts.perGold ?? 2;
-  const all: GoldMatch[] = gold.map((g, gi) => {
-    const hits = chunks
-      .map((chunk, ci) => ({ chunk, score: cosine(goldVecs[gi], chunkVecs[ci]) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, perGold);
-    return { gold: g, hits, best: hits[0]?.score ?? 0 };
-  });
-  const matched = all
-    .filter((m) => m.best >= opts.threshold)
-    .sort((a, b) => b.best - a.best)
-    .slice(0, opts.maxMatched ?? 8);
-  const possiblyMissing = all.filter((m) => m.gold.required && m.best < opts.threshold);
-  return { matched, possiblyMissing };
-}
+export { goldQueryText, matchGold } from "./goldMatch";
+export type { GoldMatch, GoldRetrieval } from "./goldMatch";
+import { goldQueryText, matchGold, type GoldRetrieval } from "./goldMatch";
 
 let store: VectorStore | null = null;
 let memo: { key: string; vecs: Promise<Float32Array[]> } | null = null;

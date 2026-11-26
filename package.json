@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node mcp/build.mjs && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:mcp": "node mcp/build.mjs",
+    "mcp": "node mcp/dist/cli.mjs",
+    "mcp:inspect": "npx @modelcontextprotocol/inspector node mcp/dist/cli.mjs"
   },
   "dependencies": {
     "ajv": "8.17.1",
@@ -19,11 +22,15 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^26.6.10",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.28.2",
     "typescript": "~5.6.2",
     "vite": "^6.0.5",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "zod": "^4.6.7"
   }
 }
