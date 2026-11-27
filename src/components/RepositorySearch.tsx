@@ -219,7 +219,7 @@ export const RepositorySearch: React.FC<RepositorySearchProps> = ({ onLoadContra
           </span>
           {result && (
             <span>
-              {result.semantic ? L("Ranked by meaning and keywords", "অর্থ ও কীওয়ার্ড অনুযায়ী সাজানো") : result.parsed.text ? L("Ranked by keywords", "কীওয়ার্ড অনুযায়ী সাজানো") : L("Sorted by the filter", "ফিল্টার অনুযায়ী সাজানো")}
+              {result.semantic ? L("Ranked by meaning and keywords", "অর্থ ও কীওয়ার্ড অনুযায়ী সাজানো") : result.privateMode && result.parsed.text ? L("Private mode: keyword ranking", "প্রাইভেট মোড: কীওয়ার্ড অনুযায়ী সাজানো") : result.parsed.text ? L("Ranked by keywords", "কীওয়ার্ড অনুযায়ী সাজানো") : L("Sorted by the filter", "ফিল্টার অনুযায়ী সাজানো")}
             </span>
           )}
         </div>

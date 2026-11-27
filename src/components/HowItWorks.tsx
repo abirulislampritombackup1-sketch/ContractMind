@@ -4,7 +4,9 @@ import { useLang } from "../i18n/lang";
 
 // Accuracy results written by scripts/eval/cuad-eval.mjs (the AI run when it exists, else the baseline).
 const EVALS = import.meta.glob("../../docs/eval/cuad-results*.json", { eager: true, import: "default" }) as Record<string, any>;
-const aiEval = Object.entries(EVALS).find(([k]) => !k.includes("baseline"))?.[1];
+const aiEval = Object.entries(EVALS).find(([k]) => !k.includes("baseline") && !k.includes("-ollama-"))?.[1];
+// Private mode: one file per local model (cuad-results-ollama-<model>.json).
+const localEvals = Object.entries(EVALS).filter(([k]) => k.includes("-ollama-")).map(([, v]) => v);
 const baseEval = Object.entries(EVALS).find(([k]) => k.includes("baseline"))?.[1];
 
 type Row = { req: [string, string]; how: [string, string]; where: [string, string] };
@@ -89,6 +91,38 @@ export function HowItWorks({ onOpen }: { onOpen: (view: "review" | "playbooks" |
           </div>
         ) : (
           <p className="text-xs text-muted">{L("No evaluation has been run yet.", "এখনও কোনো মূল্যায়ন চালানো হয়নি।")}</p>
+        )}
+        {localEvals.length > 0 && (
+          <div className="tableWrapPlain" style={{ marginTop: 14 }}>
+            <table className="hiwTable">
+              <thead>
+                <tr>
+                  <th>{L("Local model (Private mode)", "লোকাল মডেল (প্রাইভেট মোড)")}</th>
+                  <th>F1</th>
+                  <th>{L("Governing law", "প্রযোজ্য আইন")}</th>
+                  <th>{L("Quotes verbatim", "হুবহু উদ্ধৃতি")}</th>
+                  <th>{L("Speed", "গতি")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {localEvals.map((e) => (
+                  <tr key={e.method}>
+                    <td><b>{e.method.replace(/^Ollama /, "")}</b></td>
+                    <td>{num(e.overall.f1)}%</td>
+                    <td>{num(e.governingLawAccuracy)}%</td>
+                    <td>{num(e.quoteVerbatimRate)}%</td>
+                    <td className="text-muted">{e.local ? L(`${e.local.secondsPerContract} s/contract · ${e.local.outputTokensPerSecond} tok/s`, `${num(e.local.secondsPerContract)} সে/চুক্তি · ${num(e.local.outputTokensPerSecond)} টোকেন/সে`) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-muted" style={{ margin: "8px 0 0" }}>
+              {L(
+                `Same ${localEvals[0].contracts} contracts and prompt, run on a consumer GPU with Ollama. Local models read the first ${(localEvals[0].maxChars || 0).toLocaleString("en-US")} characters of each contract.`,
+                `একই ${num(localEvals[0].contracts)}টি চুক্তি ও প্রম্পট, সাধারণ GPU-তে Ollama দিয়ে চালানো। লোকাল মডেল প্রতিটি চুক্তির প্রথম ${num((localEvals[0].maxChars || 0).toLocaleString("en-US"))} অক্ষর পড়ে।`
+              )}
+            </p>
+          </div>
         )}
       </section>
 

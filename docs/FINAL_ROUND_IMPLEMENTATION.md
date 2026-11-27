@@ -23,7 +23,7 @@ pnpm build
 | --- | --- | --- | --- |
 | 0.1–0.3 | P0 form text + semantic index | ~38 | ☐ |
 | 1.1–1.8 | P1 MCP servers | ~34 | ✅ built (4 servers, stdio + HTTP, 20 tests) |
-| 2.1–2.7 | P2 Ollama private mode + tunnel | ~27 | ☐ |
+| 2.1–2.7 | P2 Ollama private mode + tunnel | ~27 | ✅ built and verified locally (qwen3:8b + nomic-embed-text, CUAD eval F1 79.1%); tunnel script ready, live tunnel run is on demo day |
 | 3.1–3.4 | P3 Contextual retrieval | 8 | ☐ |
 | 4.1–4.5 | P4 Neo4j knowledge graph + Graph RAG | 10 | ☐ |
 | 5.1–5.4 | P5 Charts, dashboard, streaming | ~12 | ☐ |

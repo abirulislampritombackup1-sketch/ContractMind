@@ -4,6 +4,7 @@
 
 import { chunkPages, Chunk, SourcePage } from "./chunker";
 import { RAG_CONFIG } from "./config";
+import { activeEmbeddingModel } from "../services/localLLM";
 import { embedQueriesCached, embedTexts } from "./embedder";
 import { buildExcerptBlock } from "./promptBuilder";
 import { convertPdfToMarkdown } from "./pdfToMarkdown";
@@ -55,7 +56,7 @@ export function indexDocument(input: { file?: File; text: string; name?: string 
   return (async () => {
     const pdf = isPdf(input.file);
     const hash = await sha256(pdf ? await input.file!.arrayBuffer() : input.text);
-    const key = [hash, RAG_CONFIG.embeddingModel, RAG_CONFIG.embeddingDim, RAG_CONFIG.chunkSize, RAG_CONFIG.chunkOverlap].join(":");
+    const key = [hash, activeEmbeddingModel(), RAG_CONFIG.embeddingDim, RAG_CONFIG.chunkSize, RAG_CONFIG.chunkOverlap].join(":");
 
     const pending = inflight.get(key);
     if (pending) return pending;

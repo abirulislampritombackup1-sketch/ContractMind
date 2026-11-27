@@ -2,6 +2,7 @@
 // Up to 100 texts per request; retries with exponential backoff on rate limits / 5xx.
 
 import { RAG_CONFIG } from "./config";
+import { activeEmbeddingModel, isPrivate, ollamaEmbed } from "../services/localLLM";
 
 export type EmbedTaskType = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
 
@@ -27,6 +28,8 @@ export function normalize(v: number[]): Float32Array {
 
 async function embedBatch(texts: string[], taskType: EmbedTaskType, deps: EmbedDeps): Promise<Float32Array[]> {
   const doFetch = deps.fetchImpl ?? fetch;
+  // Private mode: vectors come from the local Ollama embedding model (no retries needed).
+  if (isPrivate()) return (await ollamaEmbed(texts, taskType, doFetch)).map(normalize);
   const sleep = deps.sleep ?? defaultSleep;
   const maxRetries = deps.maxRetries ?? 5;
   const model = RAG_CONFIG.embeddingModel;
@@ -154,7 +157,8 @@ const fromB64 = (b: string) => {
 export async function embedQueriesCached(texts: string[], deps: EmbedDeps = {}): Promise<Float32Array[]> {
   const cache = loadQCache();
   const dim = deps.dim ?? RAG_CONFIG.embeddingDim;
-  const keyOf = (t: string) => `${RAG_CONFIG.embeddingModel}|${dim}|${t}`;
+  const model = activeEmbeddingModel(); // Gemini and Ollama vectors are kept apart
+  const keyOf = (t: string) => `${model}|${dim}|${t}`;
   const missing = [...new Set(texts.filter((t) => !cache.has(keyOf(t))))];
   if (missing.length) {
     const vecs = await embedTexts(missing, "RETRIEVAL_QUERY", deps);

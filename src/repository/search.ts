@@ -2,6 +2,7 @@
 // keyword ranking, and a short cited answer for non-lawyers.
 
 import { callGemini } from "../services/gemini";
+import { isPrivate } from "../services/localLLM";
 import { embedQueriesCached } from "../rag/embedder";
 import { logUsage } from "../rag/tokenLog";
 import { Corpus, CorpusContract, cosineAt, loadCorpus, loadVectors } from "./corpus";
@@ -69,7 +70,7 @@ export async function parseQuery(q: string, laws: string[], types: string[]): Pr
 
 let bm25: { key: string; index: Bm25 } | null = null;
 
-export type SearchResult = { corpus: Corpus; parsed: ParsedQuery; results: Ranked[]; semantic: boolean };
+export type SearchResult = { corpus: Corpus; parsed: ParsedQuery; results: Ranked[]; semantic: boolean; privateMode?: boolean };
 
 /** Runs a search. `parsed` can be passed in to re-run with edited filters (no AI call). */
 export async function searchRepository(q: string, opts: { parsed?: ParsedQuery; useAI?: boolean } = {}): Promise<SearchResult> {
@@ -89,8 +90,10 @@ export async function searchRepository(q: string, opts: { parsed?: ParsedQuery; 
       ? rules
       : await parseQuery(q, laws, types));
 
+  // The shipped corpus vectors are Gemini vectors, so Private mode ranks by keywords only.
+  const privateMode = isPrivate();
   let semantic: ((c: CorpusContract) => number | undefined) | undefined;
-  if (parsed.text.trim()) {
+  if (parsed.text.trim() && !privateMode) {
     const vectors = await loadVectors();
     if (vectors) {
       try {
@@ -104,7 +107,7 @@ export async function searchRepository(q: string, opts: { parsed?: ParsedQuery; 
       }
     }
   }
-  return { corpus, parsed, results: rank(all, parsed, bm25.index, semantic), semantic: !!semantic };
+  return { corpus, parsed, results: rank(all, parsed, bm25.index, semantic), semantic: !!semantic, privateMode };
 }
 
 /** A short plain-language answer citing the top matches by id. */

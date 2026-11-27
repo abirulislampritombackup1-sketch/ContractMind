@@ -3,6 +3,8 @@
 //
 //   GEMINI_API_KEY=... node scripts/eval/cuad-eval.mjs [--n 40] [--seed 7] [--model gemini-3.5-flash]
 //   node scripts/eval/cuad-eval.mjs --baseline [--n 40]      (keyword baseline, no API key needed)
+//   node scripts/eval/cuad-eval.mjs --provider ollama --model qwen3:8b [--n 40] [--max-chars 40000]
+//        (local model via Ollama, same prompt and schema; OLLAMA_URL defaults to http://localhost:11434)
 //
 // For each sampled CUAD contract the model says, for 12 clause types, whether the contract
 // contains that clause and quotes the evidence. Answers are compared with the lawyers'
@@ -19,11 +21,15 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
 const N = Number(args.n || 40);
 const SEED = Number(args.seed || 7);
 const BASELINE = !!args.baseline;
-const MODEL = args.model || process.env.GEMINI_MODEL || "gemini-3.5-flash";
+const LOCAL = args.provider === "ollama";
+const MODEL = args.model || (LOCAL ? "qwen3:8b" : process.env.GEMINI_MODEL || "gemini-3.5-flash");
 const KEY = process.env.GEMINI_API_KEY;
-const MAX_CHARS = 120000;
+const OLLAMA = (process.env.OLLAMA_URL || "http://localhost:11434").replace(/\/+$/, "");
+// A local 8B model on an 8 GB GPU cannot take Gemini's 120K characters, so it reads the first part.
+const MAX_CHARS = Number(args["max-chars"]) || (LOCAL ? 40000 : 120000);
+const NUM_CTX = Number(args["num-ctx"]) || 20480;
 
-if (!BASELINE && !KEY) {
+if (!BASELINE && !LOCAL && !KEY) {
   console.error("Set GEMINI_API_KEY, or run with --baseline for the keyword baseline.");
   process.exit(1);
 }
@@ -82,12 +88,47 @@ const SCHEMA = {
   required: ["governingLaw", "clauses"],
 };
 
+// Gemini's schema ("STRING", "OBJECT") → JSON Schema for Ollama's `format`.
+const toJsonSchema = (x) =>
+  Array.isArray(x)
+    ? x.map(toJsonSchema)
+    : x && typeof x === "object"
+    ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "type" && typeof v === "string" ? v.toLowerCase() : toJsonSchema(v)]))
+    : x;
+
+const speed = { evalTokens: 0, evalNs: 0, promptTokens: 0, promptNs: 0, wallMs: 0 };
+
+async function askOllama(prompt) {
+  const t0 = Date.now();
+  const res = await fetch(`${OLLAMA}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: MODEL, stream: false, think: false, keep_alive: "5m", format: toJsonSchema(SCHEMA), options: { temperature: 0, num_ctx: NUM_CTX, num_predict: 4096 }, messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const d = await res.json();
+  speed.evalTokens += d.eval_count || 0;
+  speed.evalNs += d.eval_duration || 0;
+  speed.promptTokens += d.prompt_eval_count || 0;
+  speed.promptNs += d.prompt_eval_duration || 0;
+  speed.wallMs += Date.now() - t0;
+  const raw = String(d.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  return { out: JSON.parse(raw), tokens: (d.prompt_eval_count || 0) + (d.eval_count || 0) };
+}
+
 async function askModel(text) {
   const list = Object.entries(CATS).map(([k, [, d]]) => `- ${k}: ${d}`).join("\n");
   const body = {
     contents: [{ role: "user", parts: [{ text: `=== CONTRACT ===\n${text.slice(0, MAX_CHARS)}\n\n=== TASK ===\nFor each clause type below, say whether this contract contains it (present) and give an EXACT verbatim quote (max 200 characters) as evidence, or "" if absent. Also give governingLaw: the state or country whose law governs, or "".\n${list}` }] }],
     generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, temperature: 0 },
   };
+  if (LOCAL) {
+    try {
+      return await askOllama(body.contents[0].parts[0].text);
+    } catch {
+      return await askOllama(body.contents[0].parts[0].text); // one retry (e.g. JSON cut off)
+    }
+  }
   for (let attempt = 0; attempt < 6; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 4000 * 2 ** attempt));
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
@@ -112,12 +153,21 @@ function baseline(text) {
 
 // ── Run ──────────────────────────────────────────────────────────────────────
 const stats = Object.fromEntries(Object.keys(CATS).map((k) => [k, { tp: 0, fp: 0, fn: 0, tn: 0 }]));
-let lawRight = 0, lawTotal = 0, quotes = 0, quotesFound = 0, tokens = 0;
+let lawRight = 0, lawTotal = 0, quotes = 0, quotesFound = 0, tokens = 0, failures = 0;
 const perContract = [];
 
 for (const [i, c] of sample.entries()) {
   const text = textOf(c.id);
-  const { out, tokens: tk } = BASELINE ? baseline(text) : await askModel(text);
+  let out, tk;
+  try {
+    ({ out, tokens: tk } = BASELINE ? baseline(text) : await askModel(text));
+  } catch (e) {
+    // A failed answer is scored as "nothing found" (not skipped), so failures lower recall.
+    console.warn(`  ${c.id}: ${e.message}`);
+    failures++;
+    out = { governingLaw: "", clauses: [] };
+    tk = 0;
+  }
   tokens += tk;
   const hay = norm(text);
   for (const key of Object.keys(CATS)) {
@@ -137,7 +187,7 @@ for (const [i, c] of sample.entries()) {
   }
   perContract.push({ id: c.id, title: c.title });
   console.log(`${i + 1}/${sample.length} ${c.id} ${c.title.slice(0, 50)}`);
-  if (!BASELINE) await new Promise((r) => setTimeout(r, 4500)); // free-tier pacing
+  if (!BASELINE && !LOCAL) await new Promise((r) => setTimeout(r, 4500)); // free-tier pacing
 }
 
 const pct = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 10 : null);
@@ -148,7 +198,19 @@ const rows = Object.entries(stats).map(([k, st]) => {
 const micro = Object.values(stats).reduce((a, st) => ({ tp: a.tp + st.tp, fp: a.fp + st.fp, fn: a.fn + st.fn }), { tp: 0, fp: 0, fn: 0 });
 const mp = micro.tp / (micro.tp + micro.fp), mr = micro.tp / (micro.tp + micro.fn);
 const result = {
-  method: BASELINE ? "keyword baseline (regular expressions, no AI)" : `Gemini ${MODEL}`,
+  method: BASELINE ? "keyword baseline (regular expressions, no AI)" : LOCAL ? `Ollama ${MODEL} (local)` : `Gemini ${MODEL}`,
+  maxChars: MAX_CHARS,
+  failures,
+  ...(LOCAL
+    ? {
+        local: {
+          numCtx: NUM_CTX,
+          outputTokensPerSecond: Math.round((speed.evalTokens / (speed.evalNs / 1e9)) * 10) / 10 || null,
+          promptTokensPerSecond: Math.round(speed.promptTokens / (speed.promptNs / 1e9)) || null,
+          secondsPerContract: Math.round(speed.wallMs / sample.length / 100) / 10,
+        },
+      }
+    : {}),
   contracts: sample.length,
   seed: SEED,
   ranAt: new Date().toISOString(),
@@ -161,12 +223,14 @@ const result = {
 };
 
 fs.mkdirSync(path.resolve("docs/eval"), { recursive: true });
-const suffix = BASELINE ? "-baseline" : "";
+const suffix = BASELINE ? "-baseline" : LOCAL ? `-ollama-${MODEL.replace(/[^a-z0-9.]+/gi, "-")}` : "";
 fs.writeFileSync(path.resolve(`docs/eval/cuad-results${suffix}.json`), JSON.stringify(result, null, 2));
 const md = `# CUAD accuracy test — ${result.method}
 
-${result.contracts} CUAD v1 contracts (seed ${SEED}), compared with the expert labels. Run ${result.ranAt.slice(0, 10)}.
-
+${result.contracts} CUAD v1 contracts (seed ${SEED}), compared with the expert labels. Run ${result.ranAt.slice(0, 10)}. The model read the first ${MAX_CHARS.toLocaleString("en-US")} characters of each contract.${failures ? ` ${failures} answer(s) failed and are scored as "nothing found".` : ""}
+${result.local ? `
+Local run: context ${NUM_CTX} tokens, ${result.local.outputTokensPerSecond} output tokens/s, ${result.local.promptTokensPerSecond} prompt tokens/s, ${result.local.secondsPerContract} s per contract.
+` : ""}
 | | Precision | Recall | F1 |
 | --- | --- | --- | --- |
 | **All 12 clause types (micro)** | ${result.overall.precision}% | ${result.overall.recall}% | ${result.overall.f1}% |

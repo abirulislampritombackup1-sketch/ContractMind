@@ -1,0 +1,294 @@
+{
+  "method": "Ollama qwen2.5-coder:7b (local)",
+  "maxChars": 40000,
+  "failures": 0,
+  "local": {
+    "numCtx": 20480,
+    "outputTokensPerSecond": 73.3,
+    "promptTokensPerSecond": 3150,
+    "secondsPerContract": 8.5
+  },
+  "contracts": 40,
+  "seed": 7,
+  "ranAt": "2026-11-26T21:25:33.297Z",
+  "overall": {
+    "precision": 78,
+    "recall": 68.3,
+    "f1": 72.8
+  },
+  "governingLawAccuracy": 80.6,
+  "quoteVerbatimRate": 70.7,
+  "tokens": 249837,
+  "categories": [
+    {
+      "key": "capOnLiability",
+      "category": "Cap On Liability",
+      "labelled": 22,
+      "precision": 67.7,
+      "recall": 95.5,
+      "f1": 79.2,
+      "accuracy": 72.5
+    },
+    {
+      "key": "uncappedLiability",
+      "category": "Uncapped Liability",
+      "labelled": 10,
+      "precision": null,
+      "recall": 0,
+      "f1": null,
+      "accuracy": 75
+    },
+    {
+      "key": "terminationForConvenience",
+      "category": "Termination For Convenience",
+      "labelled": 11,
+      "precision": 50,
+      "recall": 90.9,
+      "f1": 64.5,
+      "accuracy": 72.5
+    },
+    {
+      "key": "nonCompete",
+      "category": "Non-Compete",
+      "labelled": 11,
+      "precision": 75,
+      "recall": 27.3,
+      "f1": 40,
+      "accuracy": 77.5
+    },
+    {
+      "key": "exclusivity",
+      "category": "Exclusivity",
+      "labelled": 15,
+      "precision": 80,
+      "recall": 80,
+      "f1": 80,
+      "accuracy": 85
+    },
+    {
+      "key": "changeOfControl",
+      "category": "Change Of Control",
+      "labelled": 11,
+      "precision": 70,
+      "recall": 63.6,
+      "f1": 66.7,
+      "accuracy": 82.5
+    },
+    {
+      "key": "antiAssignment",
+      "category": "Anti-Assignment",
+      "labelled": 30,
+      "precision": 100,
+      "recall": 76.7,
+      "f1": 86.8,
+      "accuracy": 82.5
+    },
+    {
+      "key": "auditRights",
+      "category": "Audit Rights",
+      "labelled": 15,
+      "precision": 100,
+      "recall": 73.3,
+      "f1": 84.6,
+      "accuracy": 90
+    },
+    {
+      "key": "ipAssignment",
+      "category": "Ip Ownership Assignment",
+      "labelled": 16,
+      "precision": 78.9,
+      "recall": 93.8,
+      "f1": 85.7,
+      "accuracy": 87.5
+    },
+    {
+      "key": "insurance",
+      "category": "Insurance",
+      "labelled": 17,
+      "precision": 100,
+      "recall": 47.1,
+      "f1": 64,
+      "accuracy": 77.5
+    },
+    {
+      "key": "sourceCodeEscrow",
+      "category": "Source Code Escrow",
+      "labelled": 1,
+      "precision": null,
+      "recall": 0,
+      "f1": null,
+      "accuracy": 97.5
+    },
+    {
+      "key": "mostFavoredNation",
+      "category": "Most Favored Nation",
+      "labelled": 2,
+      "precision": null,
+      "recall": 0,
+      "f1": null,
+      "accuracy": 95
+    }
+  ],
+  "sample": [
+    {
+      "id": "CUAD-0124",
+      "title": "REAL ESTATE EDUCATION TRAINING PROGRAM DEVELOPMENT AGREEMENT"
+    },
+    {
+      "id": "CUAD-0464",
+      "title": "Amended and Restated Unconditional Capital Maintenance Agreement"
+    },
+    {
+      "id": "CUAD-0425",
+      "title": "FRANCHISE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0396",
+      "title": "DISTRIBUTOR AGREEMENT"
+    },
+    {
+      "id": "CUAD-0445",
+      "title": "Manufacturing Agreement"
+    },
+    {
+      "id": "CUAD-0386",
+      "title": "INTELLECTUAL PROPERTY AGREEMENT"
+    },
+    {
+      "id": "CUAD-0392",
+      "title": "INTELLECTUAL PROPERTY AGREEMENT"
+    },
+    {
+      "id": "CUAD-0440",
+      "title": "Manufacturing and Supply Agreement"
+    },
+    {
+      "id": "CUAD-0438",
+      "title": "Amendment #3 to the Manufacturing Agreemen"
+    },
+    {
+      "id": "CUAD-0393",
+      "title": "INTELLECTUAL PROPERTY AGREEMENT"
+    },
+    {
+      "id": "CUAD-0414",
+      "title": "ENDORSEMENT AGREEMENT"
+    },
+    {
+      "id": "CUAD-0416",
+      "title": "ENDORSEMENT AGREEMENT"
+    },
+    {
+      "id": "CUAD-0290",
+      "title": "PROMOTION AGREEMENT"
+    },
+    {
+      "id": "CUAD-0369",
+      "title": "Collaboration Agreement"
+    },
+    {
+      "id": "CUAD-0420",
+      "title": "LICENSE, DEVELOPMENT AND COMMERCIALIZATION AGREEMENT"
+    },
+    {
+      "id": "CUAD-0380",
+      "title": "Cooperation Agreement"
+    },
+    {
+      "id": "CUAD-0275",
+      "title": "Promotion Agreement"
+    },
+    {
+      "id": "CUAD-0406",
+      "title": "DISTRIBUTOR AGREEMENT"
+    },
+    {
+      "id": "CUAD-0276",
+      "title": "PROMOTION AGREEMENT"
+    },
+    {
+      "id": "CUAD-0407",
+      "title": "DISTRIBUTOR AGREEMENT"
+    },
+    {
+      "id": "CUAD-0253",
+      "title": "Software License, Customization and Maintenance Agreement"
+    },
+    {
+      "id": "CUAD-0284",
+      "title": "JOINT FILING AGREEMENT"
+    },
+    {
+      "id": "CUAD-0201",
+      "title": "SERVICES AGREEMENT"
+    },
+    {
+      "id": "CUAD-0098",
+      "title": "NETWORK AFFILIATE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0120",
+      "title": "Consulting and Product Development Agreement"
+    },
+    {
+      "id": "CUAD-0436",
+      "title": "WEB HOSTING AGREEMENT"
+    },
+    {
+      "id": "CUAD-0067",
+      "title": "SPONSORSHIP AGREEMENT"
+    },
+    {
+      "id": "CUAD-0329",
+      "title": "AMENDMENT AND TERMINATION OF JOINT VENTURE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0111",
+      "title": "ENDORSEMENT AGREEMENT"
+    },
+    {
+      "id": "CUAD-0394",
+      "title": "Distributor Agreement Distributor Agreement"
+    },
+    {
+      "id": "CUAD-0107",
+      "title": "ENDORSEMENT AGREEMENT"
+    },
+    {
+      "id": "CUAD-0447",
+      "title": "SUPPORT AND MAINTENANCE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0079",
+      "title": "TRANSPORTATION SERVICE AGREEMENT Contract Identification FT18150"
+    },
+    {
+      "id": "CUAD-0115",
+      "title": "LICENSE, DEVELOPMENT AND COMMERCIALIZATION AGREEMENT"
+    },
+    {
+      "id": "CUAD-0076",
+      "title": "TRADEMARK LICENSE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0487",
+      "title": "SPONSORSHIP AGREEMENT"
+    },
+    {
+      "id": "CUAD-0453",
+      "title": "SOFTWARE LICENSE AND MAINTENANCE AGREEMENT"
+    },
+    {
+      "id": "CUAD-0100",
+      "title": "Affiliate Program / Premium Affiliate Management General Terms and Conditions"
+    },
+    {
+      "id": "CUAD-0066",
+      "title": "EVENT SPONSORSHIP AGREEMENT"
+    },
+    {
+      "id": "CUAD-0261",
+      "title": "SUPPLY AGREEMENT"
+    }
+  ]
+}

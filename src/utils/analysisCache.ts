@@ -5,6 +5,7 @@
 import { ContractAnalysisResult, Playbook } from "../types";
 import { Language } from "../i18n/translations";
 import { sha256 } from "../rag";
+import { isPrivate, localModel } from "../services/localLLM";
 
 const DB = "contractmind-analyses";
 const STORE = "results";
@@ -36,7 +37,8 @@ function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<
 export async function analysisKey(input: { file: File | null; text: string; playbook: Playbook; lang: Language }) {
   const doc = await sha256(input.file ? await input.file.arrayBuffer() : input.text);
   const pb = await sha256(JSON.stringify({ rules: input.playbook.rules, tolerances: input.playbook.tolerances, name: input.playbook.name }));
-  return `${doc}:${pb.slice(0, 16)}:${input.lang}`;
+  // Private-mode results are kept apart from cloud results (and per local model).
+  return `${doc}:${pb.slice(0, 16)}:${input.lang}${isPrivate() ? `:ollama:${localModel()}` : ""}`;
 }
 
 export async function getCachedAnalysis(key: string): Promise<ContractAnalysisResult | null> {

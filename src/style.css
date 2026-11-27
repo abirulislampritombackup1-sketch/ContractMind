@@ -767,3 +767,29 @@ button.danger { color: var(--danger); }
 .aiWait svg { color: var(--warn); flex-shrink: 0; }
 
 .savedRun { display: inline-flex; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; vertical-align: 1px; }
+
+/* ---------- Private mode (Ollama) ---------- */
+.privateMode { position: relative; display: flex; align-items: center; gap: 6px; }
+.privateMode .pillToggle button { display: inline-flex; align-items: center; gap: 5px; }
+.privateMode .pillToggle button.on.private { color: #fff; background: var(--brand); }
+.privatePanel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 50; width: 320px;
+  padding: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm), 0 18px 40px -16px rgb(0 0 0 / 0.35); display: grid; gap: 10px; font-size: 12.5px; color: var(--muted);
+}
+.privatePanel b { color: var(--ink); font-size: 13.5px; }
+.privatePanel p { margin: 0; line-height: 1.45; }
+.privatePanel label { display: grid; gap: 4px; font-weight: 600; color: var(--ink); }
+.privatePanel input, .privatePanel select {
+  font: inherit; font-weight: 500; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--sunken); color: var(--ink);
+}
+.privateStatus { display: flex; align-items: center; gap: 10px; }
+.privateStatus button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--sunken); color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 600; }
+.privateStatus .ok { color: #16a34a; font-weight: 600; }
+.privateStatus .bad { color: #dc2626; font-weight: 600; }
+.privatePanel .warn { color: #b45309; }
+.privatePanel code { font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--sunken); word-break: break-all; }
+.privatePanel .spin { animation: cmSpin 0.9s linear infinite; }
+@keyframes cmSpin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) { .privateMode .pillToggle .lbl { display: none; } }

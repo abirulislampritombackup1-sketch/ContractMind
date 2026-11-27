@@ -63,6 +63,8 @@ import { ContractView } from "./components/ContractView";
 import { AgentPipeline, AgentRunsCard, PIPELINE_ORDER } from "./components/AgentPipeline";
 import { HowItWorks } from "./components/HowItWorks";
 import { GeminiStatusPill } from "./components/GeminiStatusPill";
+import { PrivateModeToggle } from "./components/PrivateModeToggle";
+import { isPrivate } from "./services/localLLM";
 import { buildFindings, findingId } from "./utils/findings";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -236,7 +238,8 @@ export default function App() {
         if (run) setRuns((r) => ({ ...r, [agent]: run }));
       };
       // Sample contracts with the default playbook replay a saved real run (no API calls).
-      const demo = !force && sampleId && !file ? await loadDemoRun(sampleId, currentPlaybook.id, lang) : null;
+      // Private mode always runs the local models, so it never replays a cloud run.
+      const demo = !force && !isPrivate() && sampleId && !file ? await loadDemoRun(sampleId, currentPlaybook.id, lang) : null;
       if (demo) await replayPipeline(demo.result.agentRuns, onProgress);
       const key = demo ? "" : await analysisKey({ file, text: contractText, playbook: currentPlaybook, lang }).catch(() => "");
       const cached = !demo && !force && key ? await getCachedAnalysis(key) : null;
@@ -314,6 +317,7 @@ export default function App() {
           </nav>
 
           <div className="topActions">
+            <PrivateModeToggle />
             <div className="pillToggle" role="group" aria-label="Language">
               <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>EN</button>
               <button className={lang === "bn" ? "on" : ""} onClick={() => setLang("bn")}>বাংলা</button>

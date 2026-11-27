@@ -57,12 +57,34 @@ All model calls go through `/api/gemini` (key server-side), and token usage is l
 | --- | --- | --- | --- |
 | Keyword baseline (no AI) | 70.7% | 66.7% | 100% |
 | Gemini | run `GEMINI_API_KEY=... node scripts/eval/cuad-eval.mjs` | | |
+| Ollama `qwen3:8b`, local (Private mode default) | 79.1% | 88.9% | 70.5% |
+| Ollama `qwen2.5-coder:7b`, local | 72.8% | 80.6% | 70.7% |
+
+Local rows: `node scripts/eval/cuad-eval.mjs --provider ollama --model <name>`. Same 40 contracts and prompt, but local models read the first 40,000 characters of each contract (Gemini reads 120,000). Hardware: NVIDIA RTX 5060 (8 GB VRAM), AMD Ryzen 7 7700, 32 GB RAM, Ollama default Q4_K_M quantisation, 20K-token context. `qwen2.5-coder:7b` ran fully on the GPU at about 73 output tokens/s, 8.5 s per contract. `qwen3:8b` needs 8.4 GB with this context, so about a quarter of it ran on the CPU: 22 output tokens/s, 24 s per contract. Both local models beat the keyword baseline on F1 and governing law; their quotes are less often word-for-word (about 70%), which is why the app checks every quote against the contract text.
 
 ## Saved demo runs
 
 The three sample contracts come with a saved real analysis for each built-in playbook, in English and Bangla, in `public/demo/` (`<sample>.<playbook>.<lang>.json`). Analysing a sample replays the recorded agent pipeline with its real timings, shortened to about 6-14 seconds, and shows the result with a **Saved run** label, without calling the API. **Re-run**, a custom playbook or your own file always calls the AI.
 
 To re-record (for example after switching models): set `GEMINI_API_KEY` in `.env`, run `pnpm dev`, analyse a sample, then run `await window.__cmSaveDemoRun()` in the browser console. That writes `public/demo/<sample>.<playbook>.<lang>.json` (dev server only).
+
+## Private mode (local models with Ollama)
+
+The **Cloud / Private** switch in the header sends every AI call to a local [Ollama](https://ollama.com) server instead of Gemini, so the contract never leaves the machine. All of it uses Ollama: the six agents, embeddings for RAG, Ask AI and the Library questions.
+
+- **How it works:** `src/services/localLLM.ts` turns each Gemini request into an Ollama `/api/chat` request (messages, images, `format` = the response schema as JSON Schema, temperature, a context window sized to the prompt). It returns a response shaped like Gemini's, so the rest of the app is unchanged. Embeddings use `/api/embed`.
+- **Models:** `qwen3:8b` by default, which you can change in the settings panel. If `deepseek-r1:8b` is installed it is used for Opposing Counsel, and `qwen2.5vl:7b` for page images. `nomic-embed-text` provides embeddings. Without it, agents get the whole contract instead of excerpts.
+- **Kept apart from Cloud:** vectors and saved analyses are cached per provider and model. Saved demo runs are skipped, and the Library ranks by keywords, because its corpus vectors are Gemini vectors. Requests go one at a time.
+- **Setup:**
+
+```powershell
+winget install Ollama.Ollama
+ollama pull qwen3:8b; ollama pull nomic-embed-text
+[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "https://<your-site>", "User")   # localhost is allowed by default; restart Ollama after this
+```
+
+- **Deployed site → your machine:** run `scripts/tunnel/ollama-tunnel.ps1 -Site https://<your-site>`. It checks Ollama, adds the site to `OLLAMA_ORIGINS`, and starts `cloudflared tunnel --url http://localhost:11434 --http-host-header localhost:11434`; the header rewrite is needed because Ollama rejects requests whose Host is not local. Paste the printed `https://….trycloudflare.com` URL into the settings panel. A quick tunnel URL is public, so run it only during the demo and stop it with Ctrl+C.
+- **Measured here** (RTX 5060 8 GB, Ryzen 7 7700, 32 GB RAM, Ollama default Q4_K_M): the ASP & Outsourcing sample with `qwen3:8b` + `nomic-embed-text` takes **about 4.6 minutes**. All agents complete, each reading 6-14 of the 34 sections (4-6.5K prompt tokens). The context window is the speed lever: on 8 GB, `qwen3:8b` runs fully on the GPU at 8K tokens (68 output tokens/s) but spills to the CPU at 20K (22 tokens/s), so the app sizes it to the prompt plus a realistic answer, starting at 8K. That cut the same analysis from about 13 minutes to 4.6. Scores vary more between runs than with Gemini (54 and 69 on two runs of this sample).
 
 ## MCP servers
 
@@ -221,11 +243,20 @@ All optional, read at build/dev start (client-visible, so they need the `VITE_` 
 | `VITE_GEMINI_MAX_CONCURRENT` | `2` | Most Gemini requests running at once (protects the per-minute rate limit). |
 | `VITE_GEMINI_LITE_MODEL` | `gemini-3.5-flash-lite` | Last resort when both Flash models fail, and first choice for light tasks (obligations, completing redline reasoning, Library questions). |
 | `VITE_RAG_GOLD_MIN_SIMILARITY` | `0.6` | Similarity (0-1) at which a contract section counts as covering a Gold Standard clause. |
+| `VITE_OLLAMA_URL` | `http://localhost:11434` | Private mode: Ollama server (can be changed in the settings panel). |
+| `VITE_OLLAMA_MODEL` | `qwen3:8b` | Private mode: main local model (can be changed in the settings panel). |
+| `VITE_OLLAMA_REASONING_MODEL` | `deepseek-r1:8b` | Private mode: Opposing Counsel, when installed. |
+| `VITE_OLLAMA_VISION_MODEL` | `qwen2.5vl:7b` | Private mode: requests with page images, when installed. |
+| `VITE_OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Private mode: embeddings. |
+| `VITE_OLLAMA_GOLD_MIN_SIMILARITY` | `0.72` | Private mode: Gold Standard match threshold for `nomic-embed-text` vectors. |
+| `VITE_OLLAMA_NUM_CTX` | `8192` | Private mode: smallest context window (grows with the prompt, up to 32K). Larger values push an 8B model out of an 8 GB GPU. |
+| `VITE_OLLAMA_TIMEOUT_MS` | `600000` | Private mode: time limit per request. |
 
 Changing the embedding model, dimension, chunk size or overlap re-indexes documents automatically (they are part of the cache key).
 
 ### Limits
 
+- Private mode: scanned PDFs that would be sent as a raw PDF file stop with a clear error, because local models take text and images only. The Gold Standard threshold for `nomic-embed-text` (0.72) comes from the three sample contracts only: an unrelated paragraph scores 0.38-0.57 against gold clauses and clear matches 0.75-0.88, so Gemini's 0.6 would mark everything as present.
 - Scanned PDFs (no extractable text) are read by Gemini directly. Files up to about 2.4 MB are sent as they are; larger ones are rendered to page images with pdf.js and shrunk to fit Vercel's 4.5 MB request limit (up to 60 pages; if pages still do not fit, only the first ones are sent and the AI is told). OCR-based indexing is not implemented.
 - Finished analyses are saved in the browser (IndexedDB) by document, playbook and language, so the same analysis opens instantly. **Re-run** always asks the AI again. Demo and incomplete results are not saved.
 - The index lives in the user's browser (IndexedDB); clearing site data re-indexes on next use.

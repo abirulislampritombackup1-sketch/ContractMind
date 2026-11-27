@@ -15,6 +15,7 @@ import { DocIndex, indexDocument, retrieveContext } from "../rag";
 import { AGENT_RULES, ANSWER_RULES, NOT_FOUND } from "../rag/promptBuilder";
 import { needsWholeDocument, summarizeDocument } from "../rag/summarize";
 import { logUsage } from "../rag/tokenLog";
+import { goldMinSimilarity, isPrivate, LocalRole, ollamaGenerate } from "./localLLM";
 
 // The API key never reaches the browser: requests go to /api/gemini, and the
 // server-side proxy (vite.config.ts) attaches GEMINI_API_KEY before forwarding.
@@ -91,9 +92,12 @@ export async function retryDelayMs(res: Response): Promise<number | null> {
 const MAX_CONCURRENT = Math.max(1, Number(import.meta.env.VITE_GEMINI_MAX_CONCURRENT) || 2);
 let active = 0;
 const waiting: (() => void)[] = [];
+// A local model answers one request at a time, so Private mode sends them one by one
+// (otherwise queued requests would use up their time limit while waiting inside Ollama).
+const slots = () => (isPrivate() ? 1 : MAX_CONCURRENT);
 async function withSlot<T>(run: () => Promise<T>): Promise<T> {
   // A finished request hands its slot straight to the next waiting one.
-  if (active >= MAX_CONCURRENT) await new Promise<void>((r) => waiting.push(r));
+  if (active >= slots()) await new Promise<void>((r) => waiting.push(r));
   else active++;
   try {
     return await run();
@@ -107,6 +111,8 @@ async function withSlot<T>(run: () => Promise<T>): Promise<T> {
 export type CallOptions = {
   /** Light task: try the lite model first, the main model as backup. */
   lite?: boolean;
+  /** Private mode: "reasoning" uses the local reasoning model when it is installed. */
+  role?: LocalRole;
 };
 
 export function callGemini(body: any, opts: CallOptions = {}): Promise<{ res: Response; model: string }> {
@@ -114,6 +120,8 @@ export function callGemini(body: any, opts: CallOptions = {}): Promise<{ res: Re
 }
 
 async function callGeminiNow(body: any, opts: CallOptions): Promise<{ res: Response; model: string }> {
+  // Private mode: the same request goes to the local Ollama server instead (see localLLM.ts).
+  if (isPrivate()) return ollamaGenerate(body, { role: opts.role });
   const chain = [...new Set(opts.lite ? [LITE_MODEL, FALLBACK_MODEL] : [MODEL, FALLBACK_MODEL, LITE_MODEL])];
   let last: { res: Response; model: string } | null = null;
   let lastError = "";
@@ -195,6 +203,11 @@ export async function geminiErrorMessage(res: Response, model: string): Promise<
   try {
     detail = (await res.json())?.error?.message || "";
   } catch {}
+  if (model.startsWith("ollama:")) {
+    const name = model.slice(7);
+    if (res.status === 404 || /not found/i.test(detail)) return M(`The local model "${name}" is not installed. Run: ollama pull ${name}`, `লোকাল মডেল "${name}" ইনস্টল নেই। চালান: ollama pull ${name}`);
+    return M(`The local model ${name} failed (${res.status}). ${detail}`, `লোকাল মডেল ${name} ব্যর্থ হয়েছে (${res.status})। ${detail}`).trim();
+  }
   if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) {
     return M(`Gemini rejected the request (${res.status}). Check GEMINI_API_KEY in .env and restart the server. ${detail}`, `Gemini অনুরোধটি গ্রহণ করেনি (${res.status})। সার্ভারের GEMINI_API_KEY ঠিক আছে কিনা দেখুন। ${detail}`).trim();
   }
@@ -391,6 +404,8 @@ type AgentSpec = {
   retrieval: { queries: string[]; scale: number; perQuery: number };
   /** Light task: sent to the lite model first (saves the main model's quota). */
   lite?: boolean;
+  /** Private mode: which local model class to prefer. */
+  role?: LocalRole;
 };
 
 const usageText = (data: any): string =>
@@ -479,6 +494,7 @@ Score the contract against the selected playbook:
     {
       key: "opposing",
       label: "Opposing counsel review",
+      role: "reasoning",
       schema: OPPOSING_SCHEMA,
       retrieval: {
         queries: [
@@ -643,7 +659,7 @@ Compare the contract against the Gold Standard clause library above. Produce 3 t
           maxOutputTokens: 8192,
           thinkingConfig: { thinkingLevel: "low" },
         },
-      }, { lite: a.lite });
+      }, { lite: a.lite, role: a.role });
       run.model = model;
       if (!res.ok) throw new Error(await geminiErrorMessage(res, model));
       const data = await res.json();
@@ -806,7 +822,7 @@ Closest contract section: ${m.hits[0] ? `${labelOf(m.hits[0].chunk)} ${m.hits[0]
       effectiveDate: effective,
       benchmarkComparisons: g ? enrichComparisons(result.benchmarkComparisons, g) : result.benchmarkComparisons,
       missingProtections: g ? missingFrom(g, byKey.benchmarks?.missingCheck) : undefined,
-      goldSearch: g ? { clauses: GOLD_STANDARD_CLAUSES.length, matched: g.matched.length, threshold: RAG_CONFIG.goldMinSimilarity } : undefined,
+      goldSearch: g ? { clauses: GOLD_STANDARD_CLAUSES.length, matched: g.matched.length, threshold: goldMinSimilarity() } : undefined,
       opposingFindings: sanitizeFindings(byKey.opposing?.findings),
       agentRuns: runs,
       rationaleCheck: checked.repaired || checked.dropped ? { repaired: checked.repaired, dropped: checked.dropped } : undefined,
