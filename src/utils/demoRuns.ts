@@ -1,4 +1,4 @@
-// Saved runs for the three sample contracts. A real analysis of each sample with each
+// Saved runs for the sample contracts. A real analysis of each sample with each
 // built-in playbook (English and Bangla) is recorded once and shipped in public/demo/, so demos don't
 // spend API quota. The analysing screen replays the recorded agent pipeline with its real
 // timings (shortened), and the result is marked as a saved run. "Re-run" always calls the AI.

@@ -144,7 +144,8 @@ export default function App() {
   };
 
   // ── Ingest a file (PDF / DOCX / TXT) ───────────────────────────────────────
-  const handleExtractFile = async (f: File) => {
+  const handleExtractFile = async (f: File, isSample = false): Promise<boolean> => {
+    setSampleId(null);
     setBusyExtracting(true);
     setNotice(null);
     setFile(f);
@@ -163,7 +164,8 @@ export default function App() {
         const hasText = extracted.replace(/\[Page \d+\]/g, "").trim().length > 0;
         setContractText(hasText ? extracted : "[Scanned PDF - Visual Processing Active]");
         // Index once on upload (convert → chunk → embed → store); analysis and chat reuse it.
-        if (hasText) prepareIndex(f, extracted);
+        // Samples skip it: their saved runs need no API call, and a live run indexes by itself.
+        if (hasText && !isSample) prepareIndex(f, extracted);
         if (!hasText) {
           setNotice({ kind: "info", text: L("Scanned PDF detected — the AI will read the page images directly.", "স্ক্যান করা PDF — এআই সরাসরি পৃষ্ঠার ছবি পড়বে।") });
         }
@@ -182,18 +184,30 @@ export default function App() {
       setFile(null);
       setDocName("");
       setNotice({ kind: "error", text: err.message || L("Could not read this document.", "ডকুমেন্ট পড়া যায়নি।") });
+      return false;
     } finally {
       setBusyExtracting(false);
     }
+    return true;
   };
 
-  // Samples are real contracts from the repository; their text is fetched on click.
+  // Samples are fetched on click: repository contracts as text, PDF samples like an upload.
+  // sampleId is set only while the loaded document is that sample.
   const [sampleId, setSampleId] = useState<string | null>(null);
   const handleLoadSample = async (sample: RealSample) => {
     setBusyExtracting(true);
     setNotice(null);
     setFile(null);
     try {
+      if (sample.pdf) {
+        const res = await fetch(sample.pdf);
+        if (!res.ok || !(res.headers.get("content-type") || "").includes("pdf")) throw new Error(`HTTP ${res.status}`);
+        const ok = await handleExtractFile(new File([await res.blob()], sample.pdf.split("/").pop()!, { type: "application/pdf" }), true);
+        if (!ok) return;
+        setDocName(sample.name);
+        setSampleId(sample.id);
+        return;
+      }
       const text = await loadContractText(sample.id);
       setDocName(sample.name);
       setContractText(text);
@@ -235,8 +249,8 @@ export default function App() {
         setProgress((p) => ({ ...p, [agent]: state }));
         if (run) setRuns((r) => ({ ...r, [agent]: run }));
       };
-      // Sample contracts with the default playbook replay a saved real run (no API calls).
-      const demo = !force && sampleId && !file ? await loadDemoRun(sampleId, currentPlaybook.id, lang) : null;
+      // Sample contracts with a built-in playbook replay a saved real run (no API calls).
+      const demo = !force && sampleId ? await loadDemoRun(sampleId, currentPlaybook.id, lang) : null;
       if (demo) await replayPipeline(demo.result.agentRuns, onProgress);
       const key = demo ? "" : await analysisKey({ file, text: contractText, playbook: currentPlaybook, lang }).catch(() => "");
       const cached = !demo && !force && key ? await getCachedAnalysis(key) : null;
@@ -244,7 +258,7 @@ export default function App() {
         ? { ...demo.result, demoReplay: { recordedAt: demo.recordedAt } }
         : cached ?? (await runContractIntelligence(contractText, currentPlaybook, file || undefined, lang, onProgress));
       if (!demo && !cached && key) saveAnalysis(key, result);
-      if (import.meta.env.DEV && sampleId && !file && !demo) {
+      if (import.meta.env.DEV && sampleId && !demo) {
         // Dev only: lets a maintainer save this live run as the sample's demo (window.__cmSaveDemoRun()).
         (window as any).__cmLastRun = { sampleId, lang, playbookId: currentPlaybook.id, result };
       }
@@ -425,7 +439,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <Drop busy={busyExtracting} onFile={handleExtractFile} L={L} />
+                  <Drop busy={busyExtracting} onFile={(f) => handleExtractFile(f)} L={L} />
                 )}
 
                 <div className="divider">{L("or try a sample", "অথবা স্যাম্পল ব্যবহার করুন")}</div>
@@ -433,7 +447,7 @@ export default function App() {
                   {REAL_SAMPLES.map((s) => (
                     <button
                       key={s.id}
-                      className={`sample ${!file && sampleId === s.id && docName === s.name ? "on" : ""}`}
+                      className={`sample ${sampleId === s.id ? "on" : ""}`}
                       onClick={() => handleLoadSample(s)}
                       disabled={busyExtracting}
                       title={s.source}
@@ -445,7 +459,7 @@ export default function App() {
                   ))}
                 </div>
                 <p className="text-[11px] text-faint" style={{ margin: "8px 2px 0" }}>
-                  {L("Samples are real public contracts filed with the SEC, from the CUAD v1 and MAUD datasets (The Atticus Project, CC BY 4.0).", "স্যাম্পলগুলো SEC-এ দাখিল করা বাস্তব পাবলিক চুক্তি, CUAD v1 ও MAUD ডেটাসেট থেকে (The Atticus Project, CC BY 4.0)।")}
+                  {L("The Nodi / Shapla sample is fictional. The others are real public contracts filed with the SEC, from the CUAD v1 and MAUD datasets (The Atticus Project, CC BY 4.0).", "Nodi / Shapla স্যাম্পলটি কাল্পনিক। বাকিগুলো SEC-এ দাখিল করা বাস্তব পাবলিক চুক্তি, CUAD v1 ও MAUD ডেটাসেট থেকে (The Atticus Project, CC BY 4.0)।")}
                 </p>
               </section>
 
@@ -532,6 +546,7 @@ export default function App() {
               onLoadContractSnippet={(title: string, text: string) => {
                 setContractText(`[REPOSITORY CONTRACT - ${title}]\n\n${text}`);
                 setFile(null);
+                setSampleId(null);
                 setDocName(title);
                 setShowResults(false);
                 setView("review");

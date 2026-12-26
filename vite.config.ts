@@ -19,7 +19,7 @@ function saveDemoRuns(): Plugin {
         req.on("end", () => {
           try {
             const run = JSON.parse(body);
-            if (!/^(CUAD|MAUD)-\d{4}$/.test(run.sampleId) || !["en", "bn"].includes(run.lang) || !/^[a-z-]{3,40}$/.test(run.playbookId) || !run.result?.contractTitle) throw new Error("Not a sample run.");
+            if (!/^(CUAD|MAUD|DEMO)-\d{4}$/.test(run.sampleId) || !["en", "bn"].includes(run.lang) || !/^[a-z-]{3,40}$/.test(run.playbookId) || !run.result?.contractTitle) throw new Error("Not a sample run.");
             const dir = path.resolve("public/demo");
             fs.mkdirSync(dir, { recursive: true });
             const name = `${run.sampleId}.${run.playbookId}.${run.lang}.json`;

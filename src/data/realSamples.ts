@@ -1,18 +1,31 @@
-// The three one-click samples on the Review page. They are real public contracts from the
-// repository (their text is loaded from public/repository/texts when clicked).
+// The one-click samples on the Review page. Three are real public contracts from the
+// repository (their text is loaded from public/repository/texts when clicked). A sample with
+// `pdf` is a file in public/ and is read exactly like an upload, so its tables are seen too.
 
 export type RealSample = {
-  id: string; // repository id
+  id: string; // repository id, or DEMO-nnnn for a sample with its own PDF
   name: string;
   nameBn: string;
   type: string;
   typeBn: string;
   badge: string;
   source: string; // where the contract was filed
-  url: string; // dataset page
+  url: string; // dataset page, or the PDF itself
+  pdf?: string; // path under public/
 };
 
 export const REAL_SAMPLES: RealSample[] = [
+  {
+    id: "DEMO-0001",
+    name: "Software Development & Cloud Services Agreement — Nodi Cloud / Shapla Retail",
+    nameBn: "সফটওয়্যার ডেভেলপমেন্ট ও ক্লাউড সেবা চুক্তি — Nodi Cloud / Shapla Retail",
+    type: "Fictional PDF · payment milestones · Bangladesh law",
+    typeBn: "কাল্পনিক PDF · পেমেন্ট মাইলস্টোন · বাংলাদেশের আইন",
+    badge: "DEMO · PDF",
+    source: "Fictional sample written for demonstration; the companies are invented",
+    url: "/samples/nodi-shapla.pdf",
+    pdf: "/samples/nodi-shapla.pdf",
+  },
   {
     id: "CUAD-0242",
     name: "ASP & Outsourcing Agreement — E.piphany / High Speed Net Solutions",
