@@ -459,7 +459,7 @@ export default function App() {
                   ))}
                 </div>
                 <p className="text-[11px] text-faint" style={{ margin: "8px 2px 0" }}>
-                  {L("The Nodi / Shapla sample is fictional. The others are real public contracts filed with the SEC, from the CUAD v1 and MAUD datasets (The Atticus Project, CC BY 4.0).", "Nodi / Shapla স্যাম্পলটি কাল্পনিক। বাকিগুলো SEC-এ দাখিল করা বাস্তব পাবলিক চুক্তি, CUAD v1 ও MAUD ডেটাসেট থেকে (The Atticus Project, CC BY 4.0)।")}
+                  {L("The two DEMO samples are fictional. The others are real public contracts filed with the SEC, from the CUAD v1 and MAUD datasets (The Atticus Project, CC BY 4.0).", "DEMO লেখা দুটি স্যাম্পল কাল্পনিক। বাকিগুলো SEC-এ দাখিল করা বাস্তব পাবলিক চুক্তি, CUAD v1 ও MAUD ডেটাসেট থেকে (The Atticus Project, CC BY 4.0)।")}
                 </p>
               </section>
 

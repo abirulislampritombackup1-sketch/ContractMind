@@ -27,6 +27,17 @@ export const REAL_SAMPLES: RealSample[] = [
     pdf: "/samples/nodi-shapla.pdf",
   },
   {
+    id: "DEMO-0002",
+    name: "Learning Platform Agreement — Jhinuk Soft / Kashphul Learning",
+    nameBn: "লার্নিং প্ল্যাটফর্ম চুক্তি — Jhinuk Soft / Kashphul Learning",
+    type: "Fictional PDF · lower risk for the buyer · Bangladesh law",
+    typeBn: "কাল্পনিক PDF · ক্রেতার জন্য তুলনামূলক কম ঝুঁকি · বাংলাদেশের আইন",
+    badge: "DEMO · PDF",
+    source: "Fictional sample written for demonstration; the companies, people and signatures are invented",
+    url: "/samples/jhinuk-kashphul.pdf",
+    pdf: "/samples/jhinuk-kashphul.pdf",
+  },
+  {
     id: "CUAD-0242",
     name: "ASP & Outsourcing Agreement — E.piphany / High Speed Net Solutions",
     nameBn: "ASP ও আউটসোর্সিং চুক্তি — E.piphany / High Speed Net Solutions",

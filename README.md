@@ -60,7 +60,7 @@ All model calls go through `/api/gemini` (key server-side), and token usage is l
 
 ## Saved demo runs
 
-The Review page has four samples: three real contracts, and a fictional PDF agreement (Nodi Cloud / Shapla Retail, `public/samples/nodi-shapla.pdf`) that is read like an upload.
+The Review page has five samples: three real contracts, and two fictional PDF agreements that are read like an upload (`public/samples/`): Nodi Cloud / Shapla Retail (high risk for the buyer) and Jhinuk Soft / Kashphul Learning (lower risk for the buyer).
 
 The sample contracts come with a saved real analysis for each built-in playbook, in English and Bangla, in `public/demo/` (`<sample>.<playbook>.<lang>.json`). Analysing a sample replays the recorded agent pipeline with its real timings, shortened to about 6-14 seconds, and shows the result with a **Saved run** label, without calling the API. **Re-run**, a custom playbook or your own file always calls the AI.
 
